@@ -1,0 +1,55 @@
+name: Changelog
+
+# Regenerates CHANGELOG.md after every successful release, and on demand.
+# It follows the "Release" run: a release made with GITHUB_TOKEN would not
+# trigger a "release: published" event here.
+on:
+  workflow_run:
+    workflows: ["Release"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+# Two runs must not race to push the same file.
+concurrency:
+  group: changelog
+  cancel-in-progress: false
+
+permissions:
+  contents: write # commit CHANGELOG.md to the changelog branch
+  actions: read   # list the workflow runs
+
+jobs:
+  changelog:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          fetch-depth: 0 # the full history, all tags and the changelog branch
+
+      - name: Generate CHANGELOG.md
+        run: bash .github/scripts/make-changelog.sh "$RUNNER_TEMP/CHANGELOG.md"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      # The changelog lives only on its own "changelog" branch, so main never gets bot commits
+      # and nobody has to pull before pushing. The README links to the file on that branch.
+      - name: Commit to the changelog branch if it changed
+        run: |
+          if git rev-parse --verify -q origin/changelog >/dev/null; then
+            git switch changelog
+          else
+            git switch --orphan changelog # a branch that holds nothing but CHANGELOG.md
+          fi
+          cp "$RUNNER_TEMP/CHANGELOG.md" CHANGELOG.md
+          git add CHANGELOG.md
+          if git diff --cached --quiet; then
+            echo "CHANGELOG.md is up to date"
+            exit 0
+          fi
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update CHANGELOG.md [skip ci]"
+          git push origin changelog

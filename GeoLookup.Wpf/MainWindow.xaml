@@ -1,0 +1,238 @@
+<Window x:Class="GeoLookup.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="clr-namespace:GeoLookup.Ui"
+        xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+        Title="GeoLookup" Icon="app.ico" Height="760" Width="1280" MinWidth="900" MinHeight="500"
+        FontFamily="Segoe UI" FontSize="13" Loaded="Window_Loaded" PreviewKeyDown="Window_PreviewKeyDown">
+    <Window.Resources>
+        <Style TargetType="TextBox">
+            <Setter Property="Padding" Value="4,3"/>
+        </Style>
+        <Style TargetType="Button">
+            <Setter Property="Padding" Value="12,3"/>
+        </Style>
+        <ContextMenu x:Key="RowMenu">
+            <MenuItem Header="Copy coordinates" Click="CopyCoordinates_Click"/>
+            <MenuItem Header="Copy name" Click="CopyName_Click"/>
+            <MenuItem Header="Find places near this one" Click="NearThis_Click"/>
+        </ContextMenu>
+        <Style x:Key="RowStyle" TargetType="ListViewItem">
+            <Setter Property="ContextMenu" Value="{StaticResource RowMenu}"/>
+        </Style>
+    </Window.Resources>
+
+    <DockPanel>
+        <Menu DockPanel.Dock="Top" Background="Transparent" Padding="2">
+            <MenuItem Header="_Settings">
+                <MenuItem Header="GeoNames _sources and index…" Click="OpenSettings_Click"/>
+                <MenuItem Header="_Download from GeoNames…" Click="DownloadGeoNames_Click"/>
+                <MenuItem Header="_Rebuild index now" Click="RebuildIndex_Click"/>
+                <Separator/>
+                <MenuItem Header="Open _app data folder (cache, settings)" Click="OpenAppData_Click"/>
+            </MenuItem>
+            <MenuItem Header="_Help">
+                <MenuItem Header="_About GeoLookup" InputGestureText="F1" Click="About_Click"/>
+            </MenuItem>
+        </Menu>
+        <StatusBar DockPanel.Dock="Bottom">
+            <StatusBarItem>
+                <TextBlock x:Name="StatusText" Text="Loading GeoNames data…"/>
+            </StatusBarItem>
+            <StatusBarItem>
+                <TextBlock><Hyperlink Click="OpenSettings_Click" ToolTip="GeoNames sources and index cache">Settings…</Hyperlink></TextBlock>
+            </StatusBarItem>
+            <StatusBarItem HorizontalAlignment="Right">
+                <TextBlock x:Name="QueryText" Foreground="Gray"/>
+            </StatusBarItem>
+        </StatusBar>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="700" MinWidth="380"/>
+                <ColumnDefinition Width="5"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <TabControl x:Name="Tabs" Margin="6" IsEnabled="False">
+                <!-- Name → coordinates -->
+                <TabItem Header="Place name → Lat/Lon">
+                    <DockPanel Margin="6">
+                        <Grid DockPanel.Dock="Top" Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="NameBox" TextChanged="NameBox_TextChanged" KeyDown="NameBox_KeyDown"
+                                     ToolTip="Type a place name. Accents optional: aarhus, Århus and arhus all work."/>
+                            <CheckBox x:Name="NamePopulatedOnly" Grid.Column="1" Content="Populated places only"
+                                      VerticalAlignment="Center" Margin="10,0,0,0" IsChecked="True"
+                                      Click="NamePopulatedOnly_Click"/>
+                        </Grid>
+                        <ListView x:Name="NameResults" ui:Sort.Enabled="True" SelectionChanged="NameResults_SelectionChanged"
+                                  MouseDoubleClick="Results_DoubleClick" ItemContainerStyle="{StaticResource RowStyle}">
+                            <ListView.View>
+                                <GridView>
+                                    <GridViewColumn Header="Name" Width="150" DisplayMemberBinding="{Binding Place.Name}"/>
+                                    <GridViewColumn Header="Type" Width="110" DisplayMemberBinding="{Binding Place.FeatureDescription}"/>
+                                    <GridViewColumn Header="Region" Width="100" DisplayMemberBinding="{Binding Place.Region}"/>
+                                    <GridViewColumn Header="Country" Width="90" DisplayMemberBinding="{Binding Place.Country}"/>
+                                    <GridViewColumn Header="Population" Width="70" ui:Sort.Path="Place.Population" DisplayMemberBinding="{Binding Place.Population, StringFormat={}{0:#,0;;''}}"/>
+                                    <GridViewColumn Header="Lat, Lon" Width="125" ui:Sort.Path="Place.Latitude" DisplayMemberBinding="{Binding Place.Coordinates}"/>
+                                </GridView>
+                            </ListView.View>
+                        </ListView>
+                    </DockPanel>
+                </TabItem>
+
+                <!-- Coordinates → name -->
+                <TabItem x:Name="ReverseTab" Header="Lat/Lon → Place name">
+                    <DockPanel Margin="6">
+                        <Grid DockPanel.Dock="Top" Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="CoordBox" Text="55.67594, 12.56553" KeyDown="CoordBox_KeyDown"
+                                     ToolTip="Latitude, longitude in decimal degrees, e.g. 56.1567, 10.2108 — or click the map."/>
+                            <TextBlock Grid.Column="1" Text="Results" VerticalAlignment="Center" Margin="10,0,4,0"/>
+                            <ComboBox x:Name="CountBox" Grid.Column="2" Width="55" SelectedIndex="1"
+                                      SelectionChanged="ReverseOption_Changed">
+                                <ComboBoxItem>1</ComboBoxItem>
+                                <ComboBoxItem>5</ComboBoxItem>
+                                <ComboBoxItem>10</ComboBoxItem>
+                                <ComboBoxItem>25</ComboBoxItem>
+                            </ComboBox>
+                            <Button Grid.Column="3" Content="Find" Margin="8,0,0,0" Click="Find_Click" IsDefault="False"/>
+                        </Grid>
+                        <CheckBox x:Name="ReversePopulatedOnly" DockPanel.Dock="Top" Margin="0,0,0,6" IsChecked="True"
+                                  Content="Populated places only (towns, villages, localities)" Click="ReverseOption_Changed"/>
+                        <TextBlock DockPanel.Dock="Top" Foreground="Gray" Margin="0,0,0,6" TextWrapping="Wrap"
+                                   Text="Tip: click anywhere on the map to look up what is there."/>
+                        <ListView x:Name="ReverseResults" ui:Sort.Enabled="True" SelectionChanged="ReverseResults_SelectionChanged"
+                                  MouseDoubleClick="Results_DoubleClick" ItemContainerStyle="{StaticResource RowStyle}">
+                            <ListView.View>
+                                <GridView>
+                                    <GridViewColumn Header="Name" Width="140" DisplayMemberBinding="{Binding Place.Name}"/>
+                                    <GridViewColumn Header="Distance" Width="70" ui:Sort.Path="DistanceKm" DisplayMemberBinding="{Binding DistanceText}"/>
+                                    <GridViewColumn Header="Direction" Width="70" ui:Sort.Path="Bearing" DisplayMemberBinding="{Binding Direction}"/>
+                                    <GridViewColumn Header="Type" Width="105" DisplayMemberBinding="{Binding Place.FeatureDescription}"/>
+                                    <GridViewColumn Header="Region" Width="100" DisplayMemberBinding="{Binding Place.Region}"/>
+                                    <GridViewColumn Header="Country" Width="90" DisplayMemberBinding="{Binding Place.Country}"/>
+                                </GridView>
+                            </ListView.View>
+                        </ListView>
+                    </DockPanel>
+                </TabItem>
+                <!-- Photos → nearest place -->
+                <TabItem x:Name="PhotosTab" Header="Photos → Place">
+                    <DockPanel Margin="6">
+                        <Grid DockPanel.Dock="Top" Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="PhotoFolderBox" ToolTip="Folder with JPG / HEIC photos" KeyDown="PhotoFolderBox_KeyDown"/>
+                            <Button Grid.Column="1" Content="Browse…" Margin="6,0,0,0" Click="BrowsePhotos_Click"/>
+                            <Button x:Name="ScanButton" Grid.Column="2" Content="Scan" Margin="6,0,0,0" MinWidth="70" Click="Scan_Click"/>
+                            <Button x:Name="RefreshButton" Grid.Column="3" Content="⟳ Refresh" Margin="6,0,0,0"
+                                    ToolTip="Re-read the folder in the box, keeping filters, sorting and selection (F5)" Click="Refresh_Click"/>
+                        </Grid>
+                        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                            <CheckBox x:Name="PhotoSubfolders" Content="Include subfolders" Margin="0,0,14,0" IsChecked="True"/>
+                            <CheckBox x:Name="PhotoSkipCloud" Content="Skip cloud-only files (iCloud, OneDrive)" Margin="0,0,14,0" IsChecked="True"
+                                      ToolTip="Opening a cloud placeholder makes the sync client download the whole file. Leave this on unless the photos are stored locally."/>
+                            <CheckBox x:Name="PhotoPopulatedOnly" Content="Nearest populated place" IsChecked="True"/>
+                        </WrapPanel>
+                        <Grid DockPanel.Dock="Top" Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="PhotoStatus" Foreground="Gray" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                            <Button x:Name="ExportCsvButton" Grid.Column="2" Content="Export CSV…" Margin="10,0,0,0" IsEnabled="False"
+                                    ToolTip="Save the photo list (as currently shown) to a CSV file" Click="ExportCsv_Click"/>
+                        </Grid>
+                        <!-- Filters (apply to the list, the map and the CSV export) -->
+                        <Border DockPanel.Dock="Top" BorderBrush="#DDD" BorderThickness="0,1,0,1" Padding="0,5" Margin="0,0,0,6">
+                            <StackPanel>
+                                <WrapPanel Margin="0,0,0,5">
+                                    <CheckBox x:Name="DateFilterOn" Content="Taken from" IsChecked="True" VerticalAlignment="Center" Checked="PhotoFilter_Changed" Unchecked="PhotoFilter_Changed"
+                                              ToolTip="Photos without an EXIF date are hidden while this is on"/>
+                                    <DatePicker x:Name="DateFrom" Width="120" Margin="6,0" SelectedDateChanged="PhotoFilter_Changed"/>
+                                    <TextBlock Text="to" VerticalAlignment="Center"/>
+                                    <DatePicker x:Name="DateTo" Width="120" Margin="6,0" SelectedDateChanged="PhotoFilter_Changed"/>
+                                    <CheckBox x:Name="PhotoOnlyWithGps" Content="Only photos with GPS" Margin="10,0,0,0"
+                                              VerticalAlignment="Center" Checked="PhotoFilter_Changed" Unchecked="PhotoFilter_Changed"/>
+                                </WrapPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*" MaxWidth="170"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*" MaxWidth="170"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*" MaxWidth="150"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Country" VerticalAlignment="Center"/>
+                                    <ComboBox x:Name="CountryFilter" Grid.Column="1" Margin="6,0,10,0" SelectionChanged="CountryFilter_Changed"/>
+                                    <TextBlock Grid.Column="2" Text="Region" VerticalAlignment="Center"/>
+                                    <ComboBox x:Name="RegionFilter" Grid.Column="3" Margin="6,0,10,0" SelectionChanged="PhotoFilter_Changed"/>
+                                    <TextBlock Grid.Column="4" Text="Place" VerticalAlignment="Center"/>
+                                    <TextBox x:Name="PlaceFilter" Grid.Column="5" Margin="6,0,10,0" TextChanged="PhotoFilter_Changed"
+                                             ToolTip="Part of the nearest place's name; accents optional"/>
+                                    <Button Grid.Column="6" Content="Clear" Click="ClearPhotoFilters_Click"/>
+                                    <TextBlock x:Name="PhotoFilterSummary" Grid.Column="7" Margin="10,0,0,0" VerticalAlignment="Center" Foreground="Gray"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <ProgressBar x:Name="PhotoProgress" DockPanel.Dock="Top" Height="4" Margin="0,0,0,6" Visibility="Collapsed"/>
+
+                        <!-- Preview of the selected photo -->
+                        <Grid DockPanel.Dock="Bottom" Height="170" Margin="0,6,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border BorderBrush="#DDD" BorderThickness="1" Width="230" Background="#F7F7F7">
+                                <Image x:Name="PhotoPreview" Stretch="Uniform"/>
+                            </Border>
+                            <TextBlock x:Name="PhotoDetails" Grid.Column="1" Margin="10,0,0,0" TextWrapping="Wrap"/>
+                        </Grid>
+
+                        <ListView x:Name="PhotoResults" ui:Sort.Enabled="True" SelectionMode="Extended"
+                                  SelectionChanged="PhotoResults_SelectionChanged" MouseDoubleClick="PhotoResults_DoubleClick"
+                                  KeyDown="PhotoResults_KeyDown" ContextMenuOpening="PhotoResults_ContextMenuOpening">
+                            <ListView.ContextMenu>
+                                <ContextMenu x:Name="PhotoMenu"/>
+                            </ListView.ContextMenu>
+                            <ListView.View>
+                                <GridView>
+                                    <GridViewColumn Header="Image" Width="120" DisplayMemberBinding="{Binding FileName}"/>
+                                    <GridViewColumn Header="Date taken (EXIF)" Width="125" ui:Sort.Path="Taken" DisplayMemberBinding="{Binding TakenText}"/>
+                                    <GridViewColumn Header="Nearest place" Width="120" DisplayMemberBinding="{Binding PlaceText}"/>
+                                    <GridViewColumn Header="Distance" Width="65" ui:Sort.Path="Nearest.DistanceKm" DisplayMemberBinding="{Binding DistanceText}"/>
+                                    <GridViewColumn Header="Region" Width="95" DisplayMemberBinding="{Binding RegionText}"/>
+                                    <GridViewColumn Header="Country" Width="80" DisplayMemberBinding="{Binding CountryText}"/>
+                                    <GridViewColumn Header="Lat, Lon" Width="125" ui:Sort.Path="Latitude" DisplayMemberBinding="{Binding Coordinates}"/>
+                                </GridView>
+                            </ListView.View>
+                        </ListView>
+                    </DockPanel>
+                </TabItem>
+            </TabControl>
+
+            <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="#EEE"/>
+
+            <wv2:WebView2 x:Name="Map" Grid.Column="2"/>
+        </Grid>
+    </DockPanel>
+</Window>

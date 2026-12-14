@@ -1,0 +1,90 @@
+<Window x:Class="GeoLookup.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Settings – GeoNames sources and index" Width="820" Height="700" MinWidth="640" MinHeight="480"
+        FontFamily="Segoe UI" FontSize="13" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Icon="app.ico">
+    <Window.Resources>
+        <Style TargetType="Button">
+            <Setter Property="Padding" Value="12,3"/>
+            <Setter Property="Margin" Value="0,0,0,6"/>
+        </Style>
+    </Window.Resources>
+    <DockPanel Margin="12">
+        <!-- Bottom buttons -->
+        <Grid DockPanel.Dock="Bottom" Margin="0,10,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Button Content="Rebuild index now" Margin="0" Click="Rebuild_Click"
+                    ToolTip="Save these settings and build a new index from the sources, even if nothing changed"/>
+            <Button Grid.Column="2" Content="OK" MinWidth="80" Margin="0,0,8,0" IsDefault="True" Click="Ok_Click"
+                    ToolTip="Save; the index is rebuilt only if the sources changed"/>
+            <Button Grid.Column="3" Content="Cancel" MinWidth="80" Margin="0" IsCancel="True"/>
+        </Grid>
+
+        <!-- Cache folder -->
+        <GroupBox DockPanel.Dock="Bottom" Header="Index cache" Margin="0,10,0,0" Padding="8">
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Folder" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <TextBox x:Name="CacheBox" Grid.Column="1" Padding="4,3" VerticalContentAlignment="Center"
+                             ToolTip="Empty = %LOCALAPPDATA%\GeoLookup"/>
+                    <Button Grid.Column="2" Content="Browse…" Margin="6,0,0,0" Click="BrowseCache_Click"/>
+                    <Button Grid.Column="3" Content="Open" Margin="6,0,0,0" Click="OpenCache_Click"/>
+                </Grid>
+                <TextBlock x:Name="IndexInfo" Foreground="Gray" Margin="0,6,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+        </GroupBox>
+
+        <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,0,0,8">
+            Add folders, GeoNames <Bold>.zip</Bold> downloads or <Bold>.txt</Bold> files. Zips are read directly, without unpacking them to disk.
+            Each file is recognised automatically: place tables (DK, cities1000, allCountries …), <Bold>admin1CodesASCII.txt</Bold> (region names)
+            and <Bold>countryInfo.txt</Bold> (country names). Order is priority: a place found in several sources is taken from the first.
+            <Hyperlink NavigateUri="https://download.geonames.org/export/dump/" RequestNavigate="Hyperlink_RequestNavigate">GeoNames downloads</Hyperlink>
+        </TextBlock>
+
+        <!-- Sources -->
+        <Grid DockPanel.Dock="Top" Height="205">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <ListBox x:Name="SourceList" SelectionMode="Extended" AllowDrop="True" Drop="SourceList_Drop"
+                     ToolTip="You can also drop folders and files here"/>
+            <StackPanel Grid.Column="1" Margin="8,0,0,0" Width="160">
+                <Button Content="Add files…" Click="AddFiles_Click"/>
+                <Button Content="Add folder…" Click="AddFolder_Click"/>
+                <Button Content="Download…" Click="Download_Click" ToolTip="Download files from GeoNames and add their folder"/>
+                <Button Content="Remove" Click="Remove_Click"/>
+                <UniformGrid Columns="2" Margin="0,0,0,6">
+                    <Button Content="▲ Up" Margin="0,0,3,0" Click="Up_Click"/>
+                    <Button Content="▼ Down" Margin="3,0,0,0" Click="Down_Click"/>
+                </UniformGrid>
+                <Button Content="Defaults" Click="Defaults_Click" ToolTip="Back to the sources in appsettings.json"/>
+            </StackPanel>
+        </Grid>
+
+        <TextBlock DockPanel.Dock="Top" Text="What the sources contain" FontWeight="SemiBold" Margin="0,12,0,4"/>
+        <TextBlock x:Name="ProblemsText" DockPanel.Dock="Top" Foreground="#B35C00" TextWrapping="Wrap" Margin="0,0,0,4"/>
+        <ListView x:Name="PartsList">
+            <ListView.View>
+                <GridView>
+                    <GridViewColumn Header="Used as" Width="150" DisplayMemberBinding="{Binding KindText}"/>
+                    <GridViewColumn Header="File" Width="300" DisplayMemberBinding="{Binding Name}"/>
+                    <GridViewColumn Header="Size" Width="125" DisplayMemberBinding="{Binding SizeText}"/>
+                    <GridViewColumn Header="Folder" Width="180" DisplayMemberBinding="{Binding Folder}"/>
+                </GridView>
+            </ListView.View>
+        </ListView>
+    </DockPanel>
+</Window>

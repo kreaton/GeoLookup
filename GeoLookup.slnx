@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="GeoLookup.Core/GeoLookup.Core.csproj" />
+  <Project Path="GeoLookup.Tests/GeoLookup.Tests.csproj" />
+  <Project Path="GeoLookup.Wpf/GeoLookup.Wpf.csproj" />
+</Solution>

@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="leaflet.css">
+<script src="leaflet.js"></script>
+<style>
+  html, body, #map { height: 100%; margin: 0; }
+  body { font-family: "Segoe UI", sans-serif; }
+  .leaflet-container { cursor: crosshair; }
+  .popup-title { font-weight: 600; font-size: 14px; }
+  .popup-sub { color: #555; }
+  #offline { display: none; position: absolute; inset: 0; align-items: center; justify-content: center;
+             color: #666; font-size: 14px; text-align: center; padding: 2em; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="offline">The map needs an internet connection (OpenStreetMap tiles).<br>Lookups still work without it.</div>
+<script>
+  if (typeof L === "undefined") {
+    document.getElementById("offline").style.display = "flex";
+  } else {
+    var map = L.map("map").setView([56.1, 10.4], 7);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(map);
+
+    var layer = L.layerGroup().addTo(map);
+    var markers = {};
+
+    function post(msg) { if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage(msg); }
+
+    map.on("click", function (e) { post({ type: "click", lat: e.latlng.lat, lon: e.latlng.lng }); });
+
+    function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+
+    function popupHtml(p) {
+      var html = '<div class="popup-title">' + esc(p.name) + '</div><div class="popup-sub">' + esc(p.kind);
+      if (p.region) html += " · " + esc(p.region);
+      html += "</div><div>" + p.lat.toFixed(5) + ", " + p.lon.toFixed(5) + "</div>";
+      if (p.distance) html += "<div>" + esc(p.distance) + "</div>";
+      return html;
+    }
+
+    function addPlace(p, index) {
+      var m = L.circleMarker([p.lat, p.lon], {
+        radius: index === 0 ? 9 : 6, weight: 2, color: "#1565c0",
+        fillColor: index === 0 ? "#1e88e5" : "#90caf9", fillOpacity: 0.9
+      }).bindPopup(popupHtml(p));
+      m.on("click", function (e) { L.DomEvent.stopPropagation(e); post({ type: "select", id: p.id }); });
+      m.addTo(layer);
+      markers[p.id] = m;
+      return m;
+    }
+
+    // Name search results.
+    window.showPlaces = function (places) {
+      layer.clearLayers(); markers = {};
+      if (!places.length) return;
+      var pts = places.map(function (p, i) { addPlace(p, i); return [p.lat, p.lon]; });
+      if (pts.length === 1) map.setView(pts[0], 12);
+      else map.fitBounds(pts, { padding: [40, 40], maxZoom: 12 });
+    };
+
+    // Reverse lookup: query point plus the nearest places, with lines to each.
+    window.showReverse = function (lat, lon, places) {
+      layer.clearLayers(); markers = {};
+      places.forEach(function (p, i) {
+        L.polyline([[lat, lon], [p.lat, p.lon]], { color: "#1565c0", weight: 1, opacity: 0.5, dashArray: "4 4" }).addTo(layer);
+        addPlace(p, i);
+      });
+      L.circleMarker([lat, lon], { radius: 7, color: "#c62828", fillColor: "#ef5350", fillOpacity: 1, weight: 2 })
+        .bindTooltip(lat.toFixed(5) + ", " + lon.toFixed(5)).addTo(layer);
+      var pts = places.map(function (p) { return [p.lat, p.lon]; }).concat([[lat, lon]]);
+      var b = L.latLngBounds(pts);
+      if (!map.getBounds().contains(b)) map.fitBounds(b, { padding: [40, 40], maxZoom: 13 });
+    };
+
+    // Photos: all photo positions as small dots (canvas-rendered, so thousands are fine).
+    var photoLayer = L.layerGroup().addTo(map);
+    var photoRenderer = L.canvas({ padding: 0.5 });
+    window.showPhotos = function (photos, fit) {
+      photoLayer.clearLayers();
+      photos.forEach(function (p) {
+        L.circleMarker([p.lat, p.lon], { renderer: photoRenderer, radius: 4, weight: 1, color: "#e65100", fillColor: "#ff9800", fillOpacity: 0.85 })
+          .bindTooltip(esc(p.name))
+          .on("click", function (e) { L.DomEvent.stopPropagation(e); post({ type: "photo", index: p.index }); })
+          .addTo(photoLayer);
+      });
+      if (fit && photos.length) map.fitBounds(photos.map(function (p) { return [p.lat, p.lon]; }), { padding: [40, 40], maxZoom: 13 });
+    };
+
+    // One selected photo: its position, the nearest place and a line between them.
+    window.showPhoto = function (photo, place) {
+      layer.clearLayers(); markers = {};
+      var pts = [[photo.lat, photo.lon]];
+      if (place) {
+        L.polyline([[photo.lat, photo.lon], [place.lat, place.lon]], { color: "#1565c0", weight: 1, opacity: 0.6, dashArray: "4 4" }).addTo(layer);
+        addPlace(place, 0);
+        pts.push([place.lat, place.lon]);
+      }
+      var m = L.circleMarker([photo.lat, photo.lon], { radius: 8, color: "#b71c1c", fillColor: "#ef5350", fillOpacity: 1, weight: 2 })
+        .bindPopup('<div class="popup-title">' + esc(photo.name) + '</div><div class="popup-sub">' + esc(photo.taken || "") + "</div><div>" +
+                   photo.lat.toFixed(5) + ", " + photo.lon.toFixed(5) + "</div>")
+        .addTo(layer);
+      var b = L.latLngBounds(pts);
+      if (!map.getBounds().contains(b) || map.getZoom() < 9) map.fitBounds(b, { padding: [60, 60], maxZoom: 14 });
+      m.openPopup();
+    };
+
+    window.clearPhotos = function () { photoLayer.clearLayers(); };
+
+    window.focusPlace = function (id) {
+      var m = markers[id];
+      if (!m) return;
+      map.setView(m.getLatLng(), Math.max(map.getZoom(), 11));
+      m.openPopup();
+    };
+  }
+</script>
+</body>
+</html>

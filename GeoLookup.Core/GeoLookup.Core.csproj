@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- UI-free logic: GeoNames sources, the k-d tree index, photo scanning and file actions.
+       Windows-only because deleting goes through the Recycle Bin. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>GeoLookup</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="GeoLookup.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MetadataExtractor" Version="2.10.0" />
+    <PackageReference Include="NGeoNamesCore" Version="1.7.1" />
+  </ItemGroup>
+
+</Project>

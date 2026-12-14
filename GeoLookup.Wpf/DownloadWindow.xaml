@@ -1,0 +1,42 @@
+<Window x:Class="GeoLookup.DownloadWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Download from GeoNames" Width="600" SizeToContent="Height" ResizeMode="NoResize"
+        FontFamily="Segoe UI" FontSize="13" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Icon="app.ico">
+    <StackPanel Margin="14">
+        <TextBlock TextWrapping="Wrap" Margin="0,0,0,10">
+            Files to download from
+            <Hyperlink NavigateUri="https://download.geonames.org/export/dump/" RequestNavigate="Hyperlink_RequestNavigate">download.geonames.org</Hyperlink>,
+            separated by spaces. The starter set is every town of 1000+ inhabitants worldwide with region and country names (about 12 MB).
+            Add a country file such as <Bold>DK.zip</Bold> or <Bold>DE.zip</Bold> for every village, farm, hill and lake in that country.
+        </TextBlock>
+        <TextBox x:Name="FilesBox" Padding="4,3"/>
+        <WrapPanel Margin="0,6,0,0">
+            <TextBlock Text="Add:" Foreground="Gray" VerticalAlignment="Center" Margin="0,0,6,0"/>
+            <TextBlock Margin="0,0,10,0"><Hyperlink Click="AddFile_Click" Tag="cities500.zip">cities500</Hyperlink></TextBlock>
+            <TextBlock Margin="0,0,10,0"><Hyperlink Click="AddFile_Click" Tag="DK.zip">DK</Hyperlink></TextBlock>
+            <TextBlock Margin="0,0,10,0"><Hyperlink Click="AddFile_Click" Tag="SE.zip">SE</Hyperlink></TextBlock>
+            <TextBlock Margin="0,0,10,0"><Hyperlink Click="AddFile_Click" Tag="NO.zip">NO</Hyperlink></TextBlock>
+            <TextBlock Margin="0,0,10,0"><Hyperlink Click="AddFile_Click" Tag="DE.zip">DE</Hyperlink></TextBlock>
+            <TextBlock Margin="0,0,10,0"><Hyperlink Click="AddFile_Click" Tag="GB.zip">GB</Hyperlink></TextBlock>
+            <TextBlock Margin="0,0,10,0"><Hyperlink Click="AddFile_Click" Tag="US.zip">US</Hyperlink></TextBlock>
+        </WrapPanel>
+        <Grid Margin="0,12,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Save to" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <TextBox x:Name="FolderBox" Grid.Column="1" Padding="4,3"/>
+            <Button Grid.Column="2" Content="Browse…" Padding="12,3" Margin="6,0,0,0" Click="Browse_Click"/>
+        </Grid>
+        <ProgressBar x:Name="Progress" Height="8" Margin="0,14,0,4" Visibility="Hidden"/>
+        <TextBlock x:Name="StatusText" Foreground="Gray" TextWrapping="Wrap" MinHeight="18"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+            <Button x:Name="DownloadButton" Content="Download" MinWidth="90" Padding="12,3" Margin="0,0,8,0" IsDefault="True" Click="Download_Click"/>
+            <Button x:Name="CancelButton" Content="Cancel" MinWidth="90" Padding="12,3" IsCancel="True" Click="Cancel_Click"/>
+        </StackPanel>
+    </StackPanel>
+</Window>
